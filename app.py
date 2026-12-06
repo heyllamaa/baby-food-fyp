@@ -3,21 +3,18 @@ import tensorflow as tf
 import numpy as np
 from PIL import Image, ImageOps
 
-# Page Configuration
 st.set_page_config(
     page_title="Baby Food Texture Classification",
     page_icon="🥣",
     layout="centered"
 )
 
-# 1. THE BRAIN: Load your trained 4-class MobileNetV2 model
 @st.cache_resource
 def load_brain():
     return tf.keras.models.load_model('exp_c_80_20.keras')
 
 model = load_brain()
 
-# 2. CLASS DEFINITIONS & AGE SUITABILITY GUIDE (Alphabetical folder order)
 CLASS_NAMES = ['Puree', 'Mashed', 'Solid', 'Unknown']
 
 TEXTURE_INFO = {
@@ -44,14 +41,12 @@ TEXTURE_INFO = {
     }
 }
 
-# 3. IMAGE PREPROCESSING (Keep [0, 255] range — Rescaling(1./255) is built inside the .keras model)
 def preprocess_image(image: Image.Image) -> np.ndarray:
     image = ImageOps.exif_transpose(image)
     image = image.convert('RGB').resize((224, 224))
     img_array = np.array(image, dtype=np.float32)
     return np.expand_dims(img_array, axis=0)
 
-# 4. STREAMLIT USER INTERFACE
 st.title("🥣 Baby Food Texture Classification")
 st.caption("Age Suitability Assessment System Powered by MobileNetV2")
 
@@ -60,7 +55,6 @@ st.markdown(
     "and verify whether it is safe for your baby's feeding stage."
 )
 
-# Optional Baby Age Selector for Instant Safety Cross-Check
 selected_age = st.selectbox(
     "Select your baby's current age group (optional safety check):",
     ["Not specified", "4 – 6 Months", "6 – 9 Months", "9 – 12+ Months"]
@@ -82,7 +76,6 @@ with tab_camera:
     if camera_input is not None:
         uploaded_image = Image.open(camera_input)
 
-# 5. PREDICTION & RESULTS DISPLAY
 if uploaded_image is not None:
     st.image(uploaded_image, caption="Input Image", use_container_width=True)
 
@@ -112,7 +105,6 @@ if uploaded_image is not None:
 
         st.success(f"**Recommended Age Suitability:** {info['age_group']}")
 
-        # Cross-check against selected baby age
         if selected_age != "Not specified":
             age_map = {"4 – 6 Months": 4, "6 – 9 Months": 6, "9 – 12+ Months": 9}
             baby_age = age_map[selected_age]
@@ -123,3 +115,16 @@ if uploaded_image is not None:
                     f"for a **{selected_age}** infant. Blend or mash further before feeding."
                 )
             else:
+                st.info(
+                    f"✅ **Age Match Confirmed:** This **{info['label']}** texture is appropriate "
+                    f"for a **{selected_age}** infant."
+                )
+
+        st.markdown(f"**Texture Profile:** {info['description']}")
+        st.markdown(f"**Feeding Guidance:** {info['safety_tip']}")
+
+    st.subheader("Class Probability Breakdown")
+    for idx, class_label in enumerate(CLASS_NAMES):
+        prob = float(predictions[idx])
+        st.write(f"**{class_label}:** {prob * 100:.2f}%")
+        st.progress(min(max(prob, 0.0), 1.0))
